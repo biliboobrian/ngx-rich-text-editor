@@ -12,6 +12,8 @@ import {
   RteToolbarItem,
   RteUser,
 } from '@biliboobrian/ngx-rich-text-editor';
+import { DemoTabsComponent } from './demo-tabs.component';
+import { SNIPPETS } from './snippets';
 
 /** PNG data URL of a test image showing its own size (no network needed). */
 function testImage(width: number, height: number, color: string): string {
@@ -188,7 +190,7 @@ function demoComments([pierre, lea, karim]: RteUser[]): RteComment[] {
 
 @Component({
   selector: 'app-root',
-  imports: [RichTextEditorComponent, RteIconDirective, ReactiveFormsModule],
+  imports: [RichTextEditorComponent, RteIconDirective, ReactiveFormsModule, DemoTabsComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <main>
@@ -196,104 +198,114 @@ function demoComments([pierre, lea, karim]: RteUser[]): RteComment[] {
 
       <section>
         <h2>1. Two-way binding <code>[(value)]</code></h2>
-        <ngx-rich-text-editor [(value)]="html" [labels]="fr" placeholder="Écris quelque chose…" />
-        <h3>HTML émis</h3>
-        <pre>{{ html() }}</pre>
-        <button type="button" (click)="html.set(sample)">Réinjecter un HTML d'exemple</button>
+        <demo-tabs [files]="snippets.binding">
+          <ngx-rich-text-editor [(value)]="html" [labels]="fr" placeholder="Écris quelque chose…" />
+          <h3>HTML émis</h3>
+          <pre>{{ html() }}</pre>
+          <button type="button" (click)="html.set(sample)">Réinjecter un HTML d'exemple</button>
+        </demo-tabs>
       </section>
 
       <section>
         <h2>2. Reactive Forms + toolbar réduite</h2>
-        <ngx-rich-text-editor [formControl]="control" [toolbar]="compact" minHeight="100px" />
-        <p>
-          <label><input type="checkbox" (change)="toggleDisabled($event)" /> désactiver le contrôle</label>
-          — dirty: {{ control.dirty }} / touched: {{ control.touched }}
-        </p>
-        <pre>{{ control.value }}</pre>
+        <demo-tabs [files]="snippets.forms">
+          <ngx-rich-text-editor [formControl]="control" [toolbar]="compact" minHeight="100px" />
+          <p>
+            <label><input type="checkbox" (change)="toggleDisabled($event)" /> désactiver le contrôle</label>
+            — dirty: {{ control.dirty }} / touched: {{ control.touched }}
+          </p>
+          <pre>{{ control.value }}</pre>
+        </demo-tabs>
       </section>
 
       <section>
         <h2>3. Tous les styles, positions et tailles</h2>
-        <p>Document de test : chaque mise en forme que l'éditeur sait produire, pour vérifier le rendu et l'édition.</p>
-        <ngx-rich-text-editor [(value)]="showcase" [labels]="fr" />
-        <button type="button" (click)="showcase.set(showcaseHtml)">Réinitialiser le document de test</button>
-        <details>
-          <summary>HTML émis</summary>
-          <pre>{{ showcase() }}</pre>
-        </details>
+        <demo-tabs [files]="snippets.showcase">
+          <p>Document de test : chaque mise en forme que l'éditeur sait produire, pour vérifier le rendu et l'édition.</p>
+          <ngx-rich-text-editor [(value)]="showcase" [labels]="fr" />
+          <button type="button" (click)="showcase.set(showcaseHtml)">Réinitialiser le document de test</button>
+          <details>
+            <summary>HTML émis</summary>
+            <pre>{{ showcase() }}</pre>
+          </details>
+        </demo-tabs>
       </section>
 
       <section>
         <h2>4. Barre personnalisée</h2>
-        <p>
-          Icônes remplacées par des templates <code>rteIcon</code> et par l'entrée <code>[icons]</code>
-          (SVG), boutons personnalisés (signature, date, mode focus) dans <code>[toolbar]</code>, thème
-          sombre par variables CSS, et fonctionnalités masquées avec <code>[hide]</code> :
-        </p>
-        <p class="hide-options">
-          @for (option of hideOptions; track option) {
-            <label>
-              <input type="checkbox" [checked]="hidden().includes(option)" (change)="toggleHidden(option)" />
-              {{ option }}
-            </label>
-          }
-        </p>
-        <ngx-rich-text-editor
-          class="custom"
-          [(value)]="custom"
-          [labels]="fr"
-          [hide]="hidden()"
-          [toolbar]="customToolbar"
-          [icons]="customIcons"
-          (customButtonClick)="lastTool.set($event.label)"
-          minHeight="120px"
-        >
-          <ng-template rteIcon="date"><span class="ico">📅</span></ng-template>
-          <ng-template rteIcon="bold"><span class="ico">𝐁</span></ng-template>
-          <ng-template rteIcon="italic"><span class="ico">𝑰</span></ng-template>
-          <ng-template rteIcon="underline"><span class="ico">U̲</span></ng-template>
-          <ng-template rteIcon="undo"><span class="ico">↶</span></ng-template>
-          <ng-template rteIcon="redo"><span class="ico">↷</span></ng-template>
-          <ng-template rteIcon="link"><span class="ico">🔗</span></ng-template>
-          <ng-template rteIcon="image"><span class="ico">🖼️</span></ng-template>
-          <ng-template rteIcon="table"><span class="ico">▦</span></ng-template>
-          <ng-template rteIcon="textColor" let-color="color">
-            <span class="ico" [style.border-bottom]="'3px solid ' + color">A</span>
-          </ng-template>
-          <ng-template rteIcon="openLink"><span>↗</span></ng-template>
-        </ngx-rich-text-editor>
-        <p>Dernier bouton personnalisé : {{ lastTool() ?? '—' }}</p>
+        <demo-tabs [files]="snippets.toolbar">
+          <p>
+            Icônes remplacées par des templates <code>rteIcon</code> et par l'entrée <code>[icons]</code>
+            (SVG), boutons personnalisés (signature, date, mode focus) dans <code>[toolbar]</code>, thème
+            sombre par variables CSS, et fonctionnalités masquées avec <code>[hide]</code> :
+          </p>
+          <p class="hide-options">
+            @for (option of hideOptions; track option) {
+              <label>
+                <input type="checkbox" [checked]="hidden().includes(option)" (change)="toggleHidden(option)" />
+                {{ option }}
+              </label>
+            }
+          </p>
+          <ngx-rich-text-editor
+            class="custom"
+            [(value)]="custom"
+            [labels]="fr"
+            [hide]="hidden()"
+            [toolbar]="customToolbar"
+            [icons]="customIcons"
+            (customButtonClick)="lastTool.set($event.label)"
+            minHeight="120px"
+          >
+            <ng-template rteIcon="date"><span class="ico">📅</span></ng-template>
+            <ng-template rteIcon="bold"><span class="ico">𝐁</span></ng-template>
+            <ng-template rteIcon="italic"><span class="ico">𝑰</span></ng-template>
+            <ng-template rteIcon="underline"><span class="ico">U̲</span></ng-template>
+            <ng-template rteIcon="undo"><span class="ico">↶</span></ng-template>
+            <ng-template rteIcon="redo"><span class="ico">↷</span></ng-template>
+            <ng-template rteIcon="link"><span class="ico">🔗</span></ng-template>
+            <ng-template rteIcon="image"><span class="ico">🖼️</span></ng-template>
+            <ng-template rteIcon="table"><span class="ico">▦</span></ng-template>
+            <ng-template rteIcon="textColor" let-color="color">
+              <span class="ico" [style.border-bottom]="'3px solid ' + color">A</span>
+            </ng-template>
+            <ng-template rteIcon="openLink"><span>↗</span></ng-template>
+          </ngx-rich-text-editor>
+          <p>Dernier bouton personnalisé : {{ lastTool() ?? '—' }}</p>
+        </demo-tabs>
       </section>
 
       <section>
         <h2>5. Commentaires</h2>
-        <p>
-          Sélectionnez du texte puis cliquez sur le bouton commentaire (ou <kbd>Ctrl+Alt+M</kbd>). Changez
-          d'utilisateur pour répondre comme un relecteur.
-        </p>
-        <p class="hide-options">
-          Utilisateur :
-          @for (user of users; track user.id) {
-            <label><input type="radio" name="user" [checked]="me() === user" (change)="me.set(user)" /> {{ user.name }}</label>
-          }
-          <label><input type="radio" name="user" [checked]="me() === null" (change)="me.set(null)" /> aucun (lecture seule)</label>
-        </p>
-        <ngx-rich-text-editor
-          [(value)]="reviewed"
-          [(comments)]="comments"
-          [(commentsPanel)]="commentsPanel"
-          [currentUser]="me()"
-          [labels]="fr"
-          minHeight="560px"
-        />
-        <details>
-          <summary>Commentaires (JSON, stockés à part du HTML)</summary>
-          <pre>{{ commentsJson() }}</pre>
-        </details>
-        <details>
-          <summary>HTML émis</summary>
-          <pre>{{ reviewed() }}</pre>
-        </details>
+        <demo-tabs [files]="snippets.comments">
+          <p>
+            Sélectionnez du texte puis cliquez sur le bouton commentaire (ou <kbd>Ctrl+Alt+M</kbd>). Changez
+            d'utilisateur pour répondre comme un relecteur.
+          </p>
+          <p class="hide-options">
+            Utilisateur :
+            @for (user of users; track user.id) {
+              <label><input type="radio" name="user" [checked]="me() === user" (change)="me.set(user)" /> {{ user.name }}</label>
+            }
+            <label><input type="radio" name="user" [checked]="me() === null" (change)="me.set(null)" /> aucun (lecture seule)</label>
+          </p>
+          <ngx-rich-text-editor
+            [(value)]="reviewed"
+            [(comments)]="comments"
+            [(commentsPanel)]="commentsPanel"
+            [currentUser]="me()"
+            [labels]="fr"
+            minHeight="560px"
+          />
+          <details>
+            <summary>Commentaires (JSON, stockés à part du HTML)</summary>
+            <pre>{{ commentsJson() }}</pre>
+          </details>
+          <details>
+            <summary>HTML émis</summary>
+            <pre>{{ reviewed() }}</pre>
+          </details>
+        </demo-tabs>
       </section>
     </main>
   `,
@@ -331,6 +343,7 @@ function demoComments([pierre, lea, karim]: RteUser[]): RteComment[] {
   `,
 })
 export class AppComponent {
+  readonly snippets = SNIPPETS;
   readonly fr = RTE_LABELS_FR;
   readonly sample = `<h2>Bonjour 👋</h2>
 <p>Ceci est un <strong>éditeur</strong> de <em>texte riche</em> qui prend du <u>HTML</u> en entrée.</p>
