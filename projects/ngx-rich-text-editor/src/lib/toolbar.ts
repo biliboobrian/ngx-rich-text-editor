@@ -1,3 +1,5 @@
+import type { RichTextEditorComponent } from './rich-text-editor.component';
+
 /**
  * Every action the toolbars can trigger. Use them in the `toolbar` / `tableToolbar` inputs, in
  * `hide`, in `rteIcon` templates or with `RichTextEditorComponent.execute()`.
@@ -110,15 +112,91 @@ export type RteCommand =
   | 'commentsPanel';
 
 /**
- * An entry of the `toolbar` / `tableToolbar` inputs: a command, or `'|'` for a visual separator.
+ * A button of your own in the `toolbar` / `tableToolbar` inputs, with its own icon and action.
+ *
+ * It looks and behaves like the built-in buttons (size, hover, tooltip, `aria-label`, disabled in
+ * read-only and source modes) and keeps the selection of the editor, so `action` can work on it,
+ * e.g. with {@link RichTextEditorComponent.insertHtml} or {@link RichTextEditorComponent.execute}.
+ *
+ * **Icon**, first match wins:
+ * 1. an `<ng-template rteIcon="<id>">` given in the editor;
+ * 2. `icon`: SVG or HTML markup;
+ * 3. `iconUrl`: an image;
+ * 4. `iconClass` (+ `iconText`): an icon font (Font Awesome, Material Icons…);
+ * 5. otherwise the first letter of `label`.
  *
  * @example
  * ```ts
- * const toolbar: RteToolbarItem[] = ['undo', 'redo', '|', 'bold', 'italic'];
+ * readonly toolbar: RteToolbarItem[] = [
+ *   ...RTE_DEFAULT_TOOLBAR, '|',
+ *   {
+ *     id: 'signature',
+ *     label: 'Insert signature',
+ *     icon: '<svg viewBox="0 0 24 24"><path d="M3 17c3-6 5-6 6 0s3 0 5-3 4 1 7 1" /></svg>',
+ *     action: (editor) => editor.insertHtml('<p>— Pierre</p>'),
+ *   },
+ *   { id: 'save', label: 'Save', iconClass: 'material-icons', iconText: 'save', action: () => this.save() },
+ * ];
+ * ```
+ * @since 0.8.0
+ */
+export interface RteCustomButton {
+  /**
+   * Unique name of the button: used by `rteIcon` templates, as `data-command` on the button and
+   * in the `customButtonClick` output.
+   */
+  id: string;
+  /** Tooltip and `aria-label` of the button. */
+  label: string;
+  /**
+   * SVG or HTML markup of the icon. An `<svg>` without `width` gets the icon size; without
+   * `fill` / `stroke` attributes it is outlined in `currentColor` like the default icons (put
+   * `fill="currentColor"` on it for a filled icon). A 24×24 `viewBox` is recommended.
+   *
+   * **Trusted content**: inserted as is (Angular's sanitizer would strip SVG), so never build it
+   * from user input.
+   */
+  icon?: string;
+  /** URL of an image used as icon (svg, png…). */
+  iconUrl?: string;
+  /** CSS classes of an icon font, e.g. `'fa-solid fa-star'` or `'material-icons'`. */
+  iconClass?: string;
+  /** Text of the icon font element, for ligature fonts, e.g. `'save'` with Material Icons. */
+  iconText?: string;
+  /**
+   * Called on click with the editor. May return a Promise. The value is synced afterwards, so
+   * direct DOM edits of the content are picked up too.
+   */
+  action?: (editor: RichTextEditorComponent) => void | Promise<void>;
+  /**
+   * Pressed look and `aria-pressed` of the button, evaluated whenever the editor is checked
+   * (selection changes, edits…).
+   */
+  active?: (editor: RichTextEditorComponent) => boolean;
+  /** Disables the button (it is always disabled in read-only and source modes). */
+  disabled?: (editor: RichTextEditorComponent) => boolean;
+}
+
+/**
+ * An entry of the `toolbar` / `tableToolbar` inputs: a command, `'|'` for a visual separator, or
+ * a {@link RteCustomButton} of your own.
+ *
+ * @example
+ * ```ts
+ * const toolbar: RteToolbarItem[] = ['undo', 'redo', '|', 'bold', 'italic', '|', myButton];
  * ```
  * @since 0.1.0
  */
-export type RteToolbarItem = RteCommand | '|';
+export type RteToolbarItem = RteCommand | '|' | RteCustomButton;
+
+/**
+ * Tells a {@link RteCustomButton} from a built-in command or a separator.
+ *
+ * @since 0.8.0
+ */
+export function isRteCustomButton(item: unknown): item is RteCustomButton {
+  return typeof item === 'object' && item !== null;
+}
 
 /**
  * Behaviours that are not toolbar buttons and can be turned off with the `hide` input.

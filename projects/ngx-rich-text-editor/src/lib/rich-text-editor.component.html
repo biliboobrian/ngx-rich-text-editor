@@ -11,6 +11,8 @@
       @for (item of mainItems(); track $index) {
         @if (item === '|') {
           <span class="nrte__sep" aria-hidden="true"></span>
+        } @else if (isCustom(item)) {
+          <ng-container *ngTemplateOutlet="customButtonTpl; context: { $implicit: item }" />
         } @else {
           <ng-container *ngTemplateOutlet="buttonTpl; context: { $implicit: item }" />
         }
@@ -179,6 +181,8 @@
       @for (item of tableItems(); track $index) {
         @if (item === '|') {
           <span class="nrte__sep" aria-hidden="true"></span>
+        } @else if (isCustom(item)) {
+          <ng-container *ngTemplateOutlet="customButtonTpl; context: { $implicit: item }" />
         } @else {
           <ng-container *ngTemplateOutlet="buttonTpl; context: { $implicit: item }" />
         }
@@ -298,6 +302,8 @@
     >
       @if (iconTemplates().get('openLink'); as icon) {
         <ng-container *ngTemplateOutlet="icon; context: iconContext('openLink')" />
+      } @else if (icons().openLink; as markup) {
+        <span class="nrte__custom-icon" [innerHTML]="trustedIcon(markup)"></span>
       } @else {
         <svg viewBox="0 0 24 24" aria-hidden="true">
           <svg:path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5" />
@@ -408,6 +414,8 @@
   >
     @if (iconTemplates().get(item); as icon) {
       <ng-container *ngTemplateOutlet="icon; context: iconContext(item)" />
+    } @else if (icons()[asCommand(item)]; as markup) {
+      <span class="nrte__custom-icon" [innerHTML]="trustedIcon(markup)"></span>
     } @else {
       @switch (item) {
         @case ('bold') { <b class="nrte__txt">B</b> }
@@ -501,6 +509,34 @@
           </svg>
         }
       }
+    }
+  </button>
+</ng-template>
+
+<!-- button of your own (RteCustomButton) -->
+<ng-template #customButtonTpl let-button>
+  <button
+    type="button"
+    class="nrte__btn nrte__btn--custom"
+    [class.nrte__btn--active]="isActive(button)"
+    [attr.data-command]="button.id"
+    [attr.aria-pressed]="isToggle(button) ? isActive(button) : null"
+    [attr.aria-label]="button.label"
+    [title]="button.label"
+    [disabled]="isCustomDisabled(button)"
+    (mousedown)="$event.preventDefault()"
+    (click)="runCustom(button)"
+  >
+    @if (iconTemplates().get(button.id); as icon) {
+      <ng-container *ngTemplateOutlet="icon; context: iconContext(button)" />
+    } @else if (button.icon) {
+      <span class="nrte__custom-icon" [innerHTML]="trustedIcon(button.icon)"></span>
+    } @else if (button.iconUrl) {
+      <img class="nrte__img-icon" [src]="button.iconUrl" alt="" />
+    } @else if (button.iconClass) {
+      <i [class]="button.iconClass" aria-hidden="true">{{ button.iconText ?? '' }}</i>
+    } @else {
+      <span class="nrte__txt nrte__txt--sm">{{ button.label.charAt(0).toUpperCase() }}</span>
     }
   </button>
 </ng-template>

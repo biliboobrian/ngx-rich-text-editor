@@ -3,7 +3,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { FormControl, ReactiveFormsModule } from '@angular/forms';
 import { RichTextEditorComponent } from './rich-text-editor.component';
 import { RteIconDirective } from './icon.directive';
-import { RTE_LABELS_FR, RtePromptFn } from './toolbar';
+import { RTE_LABELS_FR, RteCustomButton, RtePromptFn, RteToolbarItem } from './toolbar';
 
 /** Waits for the async `selectionchange` events, then for change detection. */
 async function settle(fixture: ComponentFixture<unknown>): Promise<void> {
@@ -1189,6 +1189,128 @@ describe('RichTextEditorComponent customization', () => {
       await settle(fixture);
       expect(el.querySelector('.nrte__link-open .my-open')).not.toBeNull();
       expect(el.querySelector('.nrte__link-open svg')).toBeNull();
+    });
+  });
+
+  describe('custom buttons', () => {
+    @Component({
+      imports: [RichTextEditorComponent, RteIconDirective],
+      template: `
+        <ngx-rich-text-editor
+          [(value)]="html"
+          [toolbar]="toolbar"
+          [tableToolbar]="tableToolbar"
+          [icons]="icons"
+          [readonly]="readonly()"
+          (customButtonClick)="clicked.push($event.id)"
+        >
+          <ng-template rteIcon="tpl" let-command let-active="active">
+            <i class="my-tpl" [attr.data-cmd]="command" [class.on]="active">T</i>
+          </ng-template>
+        </ngx-rich-text-editor>
+      `,
+    })
+    class HostComponent {
+      readonly html = signal('<p>abc</p>');
+      readonly readonly = signal(false);
+      readonly clicked: string[] = [];
+      starred = false;
+      readonly sign: RteCustomButton = {
+        id: 'sign',
+        label: 'Signature',
+        icon: '<svg viewBox="0 0 24 24"><path d="M3 12h18" /></svg>',
+        action: (editor) => editor.insertHtml('<p>— Pierre</p>'),
+      };
+      readonly star: RteCustomButton = {
+        id: 'star',
+        label: 'Star',
+        iconClass: 'material-icons',
+        iconText: 'star',
+        action: () => {
+          this.starred = !this.starred;
+        },
+        active: () => this.starred,
+      };
+      readonly toolbar: RteToolbarItem[] = [
+        'bold', '|', this.sign, this.star,
+        { id: 'img', label: 'Image icon', iconUrl: 'data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22/%3E' },
+        { id: 'tpl', label: 'Template' },
+        { id: 'letter', label: 'quote', disabled: () => true },
+      ];
+      readonly tableToolbar: RteToolbarItem[] = ['tableRowAbove', { id: 'cellTool', label: 'Cell tool' }];
+      readonly icons = { italic: '<b class="x">I</b>', bold: '<svg viewBox="0 0 24 24"><path d="M6 4h8" /></svg>' };
+    }
+
+    let fixture: ComponentFixture<HostComponent>;
+    let host: HostComponent;
+    let el: HTMLElement;
+    let content: HTMLElement;
+    const btn = (id: string) => el.querySelector<HTMLButtonElement>(`[data-command="${id}"]`)!;
+
+    beforeEach(async () => {
+      TestBed.configureTestingModule({ providers: [provideZonelessChangeDetection()] });
+      fixture = TestBed.createComponent(HostComponent);
+      host = fixture.componentInstance;
+      await settle(fixture);
+      el = fixture.nativeElement;
+      content = el.querySelector('.nrte__content')!;
+    });
+
+    it('renders custom buttons with their label', () => {
+      expect(btn('sign').title).toBe('Signature');
+      expect(btn('sign').getAttribute('aria-label')).toBe('Signature');
+      expect(btn('sign').classList).toContain('nrte__btn');
+    });
+
+    it('renders every kind of icon', () => {
+      expect(btn('sign').querySelector('.nrte__custom-icon svg path')).not.toBeNull();
+      const font = btn('star').querySelector('i.material-icons')!;
+      expect(font.textContent).toBe('star');
+      expect(btn('img').querySelector('img')!.getAttribute('src')).toContain('data:image/svg+xml');
+      expect(btn('tpl').querySelector('.my-tpl')!.getAttribute('data-cmd')).toBe('tpl');
+      expect(btn('letter').textContent!.trim()).toBe('Q');
+    });
+
+    it('runs the action with the editor and emits customButtonClick', async () => {
+      content.focus();
+      caret(content.querySelector('p')!.firstChild!, 3);
+      btn('sign').click();
+      await settle(fixture);
+      expect(host.html()).toContain('— Pierre');
+      expect(host.clicked).toEqual(['sign']);
+    });
+
+    it('shows the active state', async () => {
+      expect(btn('star').getAttribute('aria-pressed')).toBe('false');
+      btn('star').click();
+      await settle(fixture);
+      expect(host.starred).toBeTrue();
+      expect(btn('star').classList).toContain('nrte__btn--active');
+      expect(btn('star').getAttribute('aria-pressed')).toBe('true');
+      // no `active` function: not a toggle
+      expect(btn('sign').hasAttribute('aria-pressed')).toBeFalse();
+    });
+
+    it('disables the buttons', async () => {
+      expect(btn('letter').disabled).toBeTrue();
+      host.readonly.set(true);
+      await settle(fixture);
+      expect(btn('sign').disabled).toBeTrue();
+    });
+
+    it('works in the table bar', async () => {
+      host.html.set('<table><tbody><tr><td>a</td></tr></tbody></table>');
+      await settle(fixture);
+      content.focus();
+      caret(content.querySelector('td')!.firstChild!, 0);
+      await settle(fixture);
+      expect(el.querySelector('.nrte__tablebar [data-command="cellTool"]')).not.toBeNull();
+    });
+
+    it('replaces built-in icons with the icons input', () => {
+      expect(btn('bold').querySelector('.nrte__custom-icon svg')).not.toBeNull();
+      expect(btn('bold').querySelector('b.nrte__txt')).toBeNull();
+      expect(btn('bold').title).toBe('Bold');
     });
   });
 

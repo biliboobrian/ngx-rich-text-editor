@@ -2,6 +2,7 @@ import { ChangeDetectionStrategy, Component, computed, signal } from '@angular/c
 import { FormControl, ReactiveFormsModule } from '@angular/forms';
 import {
   RTE_BACKGROUND_COLORS,
+  RTE_DEFAULT_TOOLBAR,
   RTE_LABELS_FR,
   RTE_TEXT_COLORS,
   RichTextEditorComponent,
@@ -225,8 +226,9 @@ function demoComments([pierre, lea, karim]: RteUser[]): RteComment[] {
       <section>
         <h2>4. Barre personnalisée</h2>
         <p>
-          Icônes remplacées par des templates <code>rteIcon</code>, thème sombre par variables CSS, et
-          fonctionnalités masquées avec <code>[hide]</code> :
+          Icônes remplacées par des templates <code>rteIcon</code> et par l'entrée <code>[icons]</code>
+          (SVG), boutons personnalisés (signature, date, mode focus) dans <code>[toolbar]</code>, thème
+          sombre par variables CSS, et fonctionnalités masquées avec <code>[hide]</code> :
         </p>
         <p class="hide-options">
           @for (option of hideOptions; track option) {
@@ -236,7 +238,17 @@ function demoComments([pierre, lea, karim]: RteUser[]): RteComment[] {
             </label>
           }
         </p>
-        <ngx-rich-text-editor class="custom" [(value)]="custom" [labels]="fr" [hide]="hidden()" minHeight="120px">
+        <ngx-rich-text-editor
+          class="custom"
+          [(value)]="custom"
+          [labels]="fr"
+          [hide]="hidden()"
+          [toolbar]="customToolbar"
+          [icons]="customIcons"
+          (customButtonClick)="lastTool.set($event.label)"
+          minHeight="120px"
+        >
+          <ng-template rteIcon="date"><span class="ico">📅</span></ng-template>
           <ng-template rteIcon="bold"><span class="ico">𝐁</span></ng-template>
           <ng-template rteIcon="italic"><span class="ico">𝑰</span></ng-template>
           <ng-template rteIcon="underline"><span class="ico">U̲</span></ng-template>
@@ -250,6 +262,7 @@ function demoComments([pierre, lea, karim]: RteUser[]): RteComment[] {
           </ng-template>
           <ng-template rteIcon="openLink"><span>↗</span></ng-template>
         </ngx-rich-text-editor>
+        <p>Dernier bouton personnalisé : {{ lastTool() ?? '—' }}</p>
       </section>
 
       <section>
@@ -341,6 +354,35 @@ export class AppComponent {
     'columnResize', 'cellSelection', 'linkOpen', 'tableToolbar',
   ];
   readonly hidden = signal<RteHideable[]>(['source', 'code']);
+  readonly focusMode = signal(false);
+  readonly lastTool = signal<string | null>(null);
+  /** Default toolbar + three buttons of our own. */
+  readonly customToolbar: RteToolbarItem[] = [
+    ...RTE_DEFAULT_TOOLBAR,
+    '|',
+    {
+      id: 'signature',
+      label: 'Insérer la signature',
+      icon: '<svg viewBox="0 0 24 24"><path d="M3 17c3-6 5-7 6-2s3 1 5-2 3 1 7 1M3 21h18" /></svg>',
+      action: (editor) => editor.insertHtml('<p><em>— L\'équipe</em></p>'),
+    },
+    {
+      id: 'date',
+      label: 'Insérer la date du jour',
+      action: (editor) => editor.insertHtml(new Date().toLocaleDateString('fr-FR')),
+    },
+    {
+      id: 'focus',
+      label: 'Mode focus',
+      icon: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3" /><path d="M3 8V3h5M16 3h5v5M21 16v5h-5M8 21H3v-5" /></svg>',
+      action: () => this.focusMode.update((on) => !on),
+      active: () => this.focusMode(),
+    },
+  ];
+  /** Built-in icons given as SVG markup. */
+  readonly customIcons = {
+    strikeThrough: '<svg viewBox="0 0 24 24"><path d="M4 12h16M16 6a4 3 0 0 0-8 0c0 4 8 2 8 6a4 3 0 0 1-8 0" /></svg>',
+  };
 
   readonly users: RteUser[] = [
     { id: 'u1', name: 'Pierre Hanauer' },

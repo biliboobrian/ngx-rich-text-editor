@@ -140,6 +140,35 @@
   fill: currentColor;
 }
 
+/* Icons given as markup (`icons` input, custom buttons) and as images. */
+.nrte__custom-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  line-height: 0;
+}
+
+.nrte__custom-icon > svg:not([width]) {
+  width: var(--nrte-icon-size);
+  height: var(--nrte-icon-size);
+}
+
+/* An SVG without fill / stroke attributes is drawn like the default icons (outlined). */
+.nrte__custom-icon > svg:not([fill]):not([stroke]) {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: var(--nrte-icon-stroke);
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.nrte__img-icon {
+  display: block;
+  width: var(--nrte-icon-size);
+  height: var(--nrte-icon-size);
+  object-fit: contain;
+}
+
 /* No `overflow: hidden` on .nrte (it would clip the popups): round the toolbar instead. */
 .nrte__toolbar--main {
   border-radius: calc(var(--nrte-radius) - 1px) calc(var(--nrte-radius) - 1px) 0 0;

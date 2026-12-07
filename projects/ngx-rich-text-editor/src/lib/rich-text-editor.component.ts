@@ -20,6 +20,7 @@ import {
 } from '@angular/core';
 import { DOCUMENT, NgTemplateOutlet, isPlatformBrowser } from '@angular/common';
 import { AbstractControl, ControlValueAccessor, NG_VALUE_ACCESSOR } from '@angular/forms';
+import { DomSanitizer, SafeHtml } from '@angular/platform-browser';
 import { RteSanitizeOptions, isSafeUrl, sanitizeHtml } from './sanitize';
 import { RteClipboardPayload, excelClipboard, normalizePastedHtml, wordClipboard } from './clipboard';
 import {
@@ -30,11 +31,13 @@ import {
   RTE_TEXT_COLORS,
   RTE_TOGGLE_COMMANDS,
   RteCommand,
+  RteCustomButton,
   RteImageUploadFn,
   RteLabelKey,
   RtePromptFn,
   RteHideable,
   RteToolbarItem,
+  isRteCustomButton,
 } from './toolbar';
 import { RteIconContext, RteIconDirective } from './icon.directive';
 import { RteComment, RteCommentReply, RteUser, commentId, userColor } from './comments';
@@ -588,6 +591,30 @@ export class RichTextEditorComponent implements ControlValueAccessor {
    */
   readonly labels = input<Partial<Record<RteLabelKey, string>>>({});
   /**
+   * Icons of the built-in buttons given as SVG or HTML markup, by command (`'openLink'` for the
+   * "open link" button). A lighter alternative to `rteIcon` templates, which win when both are
+   * given. An `<svg>` without `width` gets the icon size; without `fill` / `stroke` attributes
+   * it is outlined in `currentColor` like the default icons (`fill="currentColor"` for filled).
+   *
+   * **Trusted content**: inserted as is (Angular's sanitizer would strip SVG), so never build it
+   * from user input.
+   *
+   * @default {}
+   * @example
+   * ```ts
+   * icons = {
+   *   bold: '<svg viewBox="0 0 24 24"><path d="M7 4h6a4 4 0 0 1 0 8H7zM7 12h7a4 4 0 0 1 0 8H7z" /></svg>',
+   *   source: '<span class="material-icons">code</span>',
+   * };
+   * ```
+   * ```html
+   * <ngx-rich-text-editor [icons]="icons" />
+   * ```
+   * @see {@link RteIconDirective} for icons as templates
+   * @since 0.8.0
+   */
+  readonly icons = input<Partial<Record<RteCommand | 'openLink', string>>>({});
+  /**
    * Swatches of the text color palettes (`textColor`, `tableTextColor`) and of the borders popup.
    * Any CSS color; shown 6 per row, plus "none" and a custom color picker.
    *
@@ -833,6 +860,17 @@ export class RichTextEditorComponent implements ControlValueAccessor {
    * @since 0.1.0
    */
   readonly editorBlur = output<void>();
+  /**
+   * Emitted when one of your buttons ({@link RteCustomButton}) is clicked, after its `action`
+   * (if any). Handy to handle every custom button in one place.
+   *
+   * @example
+   * ```html
+   * <ngx-rich-text-editor [toolbar]="toolbar" (customButtonClick)="onTool($event.id)" />
+   * ```
+   * @since 0.8.0
+   */
+  readonly customButtonClick = output<RteCustomButton>();
 
   protected readonly root = viewChild.required<ElementRef<HTMLDivElement>>('root');
   protected readonly editable = viewChild.required<ElementRef<HTMLDivElement>>('editable');
@@ -968,6 +1006,8 @@ export class RichTextEditorComponent implements ControlValueAccessor {
   protected readonly titles = computed(() => ({ ...RTE_DEFAULT_LABELS, ...this.labels() }));
 
   private readonly doc = inject(DOCUMENT);
+  private readonly domSanitizer = inject(DomSanitizer);
+  private readonly trustedIcons = new Map<string, SafeHtml>();
   private readonly destroyRef = inject(DestroyRef);
   private readonly isBrowser = isPlatformBrowser(inject(PLATFORM_ID));
   /** Last HTML known to be in sync with the editable element. */
@@ -1441,7 +1481,11 @@ export class RichTextEditorComponent implements ControlValueAccessor {
   private visibleItems(items: readonly RteToolbarItem[]): RteToolbarItem[] {
     const visible: RteToolbarItem[] = [];
     for (const item of items) {
-      if (item !== '|' ? !this.hidden().has(item) : visible.length && visible[visible.length - 1] !== '|') {
+      const keep =
+        item === '|'
+          ? visible.length && visible[visible.length - 1] !== '|'
+          : isRteCustomButton(item) || !this.hidden().has(item);
+      if (keep) {
         visible.push(item);
       }
     }
@@ -1450,24 +1494,56 @@ export class RichTextEditorComponent implements ControlValueAccessor {
   }
 
   protected iconContext(item: RteToolbarItem | 'openLink'): RteIconContext {
+    if (isRteCustomButton(item)) return { $implicit: item.id, active: this.isActive(item), color: null };
     const color = COLOR_KINDS.has(item as RteCommand) ? this.lastColors()[item as RteColorKind] : null;
     return { $implicit: item as RteCommand, active: item !== 'openLink' && this.isActive(item), color };
   }
 
+  protected readonly isCustom = isRteCustomButton;
+
+  /** Markup of the `icons` input or of a custom button, trusted (Angular strips SVG otherwise). */
+  protected trustedIcon(markup: string): SafeHtml {
+    let html = this.trustedIcons.get(markup);
+    if (!html) {
+      html = this.domSanitizer.bypassSecurityTrustHtml(markup);
+      this.trustedIcons.set(markup, html);
+    }
+    return html;
+  }
+
+  protected isCustomDisabled(button: RteCustomButton): boolean {
+    return this.isDisabled() || this.sourceMode() || !!button.disabled?.(this);
+  }
+
+  protected async runCustom(button: RteCustomButton): Promise<void> {
+    if (this.isCustomDisabled(button)) return;
+    this.closePaletteIfOpen();
+    await button.action?.(this);
+    this.syncFromEditor();
+    this.updateActiveStates();
+    this.customButtonClick.emit(button);
+  }
+
+  private closePaletteIfOpen(): void {
+    if (this.palette()) this.palette.set(null);
+  }
+
   protected isActive(item: RteToolbarItem): boolean {
     if (item === '|') return false;
+    if (isRteCustomButton(item)) return !!item.active?.(this);
     if (item === 'source') return this.sourceMode();
     if (item === 'commentsPanel') return this.commentsPanel();
     return !!this.active()[item];
   }
 
   protected isToggle(item: RteToolbarItem): boolean {
+    if (isRteCustomButton(item)) return !!item.active;
     return item !== '|' && RTE_TOGGLE_COMMANDS.has(item);
   }
 
   /** Commands opening a popup (color palettes, table borders). */
   protected isColor(item: RteToolbarItem): boolean {
-    return item !== '|' && (COLOR_KINDS.has(item) || item === 'tableBorder');
+    return item !== '|' && !isRteCustomButton(item) && (COLOR_KINDS.has(item) || item === 'tableBorder');
   }
 
   protected swatchesOf(kind: RteColorKind | 'tableBorder'): readonly string[] {
@@ -1502,6 +1578,7 @@ export class RichTextEditorComponent implements ControlValueAccessor {
   }
 
   protected titleOf(item: RteToolbarItem): string {
+    if (isRteCustomButton(item)) return item.label;
     return item === '|' ? '' : this.titles()[item];
   }
 

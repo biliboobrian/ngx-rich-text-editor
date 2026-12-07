@@ -1,5 +1,5 @@
 import { Directive, TemplateRef, inject, input } from '@angular/core';
-import { RteCommand } from './toolbar';
+import type { RteCommand, RteCustomButton } from './toolbar';
 
 /**
  * Variables available in an `rteIcon` template.
@@ -13,8 +13,11 @@ import { RteCommand } from './toolbar';
  * @since 0.4.0
  */
 export interface RteIconContext {
-  /** The command of the button (`let-command`), or `'openLink'` for the "open link" button. */
-  $implicit: RteCommand | 'openLink';
+  /**
+   * The command of the button (`let-command`), `'openLink'` for the "open link" button, or the
+   * `id` of a {@link RteCustomButton}.
+   */
+  $implicit: RteCommand | 'openLink' | (string & {});
   /**
    * `true` when the command applies to the selection, e.g. `bold` in bold text (`let-active="active"`).
    * The button already gets the pressed look; use it to change the icon itself.
@@ -40,6 +43,8 @@ export interface RteIconContext {
  * Icons inherit the button color (`currentColor`), so `--nrte-btn-color` / `--nrte-btn-active-color`
  * apply to icon fonts and SVGs using `currentColor`.
  *
+ * Templates also work for your own buttons ({@link RteCustomButton}): use their `id`.
+ *
  * @example
  * ```html
  * <ngx-rich-text-editor [(value)]="html">
@@ -58,10 +63,11 @@ export interface RteIconContext {
 })
 export class RteIconDirective {
   /**
-   * Command whose icon this template replaces, or `'openLink'` for the "open link" button. When
-   * two templates target the same command, the last one wins.
+   * Command whose icon this template replaces, `'openLink'` for the "open link" button, or the
+   * `id` of a {@link RteCustomButton}. When two templates target the same command, the last one
+   * wins.
    */
-  readonly rteIcon = input.required<RteCommand | 'openLink'>();
+  readonly rteIcon = input.required<RteCommand | 'openLink' | (string & {})>();
   /** @internal */
   readonly template = inject<TemplateRef<RteIconContext>>(TemplateRef);
 

@@ -67,7 +67,7 @@ Lightweight **rich text editor for Angular** that takes **HTML as input** and em
 - Forms: `[(value)]`, `ngModel`, `[formControl]` / `formControlName`, or `[control]` (no forms
   directive needed)
 - Read-only mode, placeholder, min / max height, accessible labels
-- Customizable toolbars: buttons, custom icons (`rteIcon` templates), CSS variables for every size
+- Customizable toolbars: buttons, your own buttons with their own icon and action, custom icons (`rteIcon` templates or SVG markup), CSS variables for every size
   and color, `hide` to turn off any command or feature
 - English and French labels, every text overridable
 - Public methods: `focus`, `getHtml`, `insertHtml`, `execute`, `setColor`, `setTableBorder`
@@ -135,7 +135,8 @@ update it and mark it dirty, blur marks it touched. Use it instead of `[formCont
 | ----------------- | ------------------------------------- | --------------------- | ----------- |
 | `value`           | `string` (model)                      | `''`                  | HTML content. Supports `[(value)]`. |
 | `placeholder`     | `string`                              | `''`                  | Shown when empty. |
-| `toolbar`         | `RteToolbarItem[]`                    | `RTE_DEFAULT_TOOLBAR` | Buttons to show, `'|'` = separator. |
+| `toolbar`         | `RteToolbarItem[]`                    | `RTE_DEFAULT_TOOLBAR` | Buttons to show, `'|'` = separator, or your own buttons (`RteCustomButton`). |
+| `icons`           | `Partial<Record<RteCommand \| 'openLink', string>>` | `{}` | Icons of the built-in buttons as SVG / HTML markup (trusted). |
 | `hideToolbar`     | `boolean`                             | `false`               | Hide the toolbar. |
 | `tableToolbar`    | `RteToolbarItem[]`                    | `RTE_TABLE_TOOLBAR`   | Buttons of the floating table bar, `[]` hides it. |
 | `hide`            | `RteHideable[]`                       | `[]`                  | Commands and features to turn off (see [Customizing the toolbar](#customizing-the-toolbar)). |
@@ -167,6 +168,7 @@ update it and mark it dirty, blur marks it touched. Use it instead of `[formCont
 | `editorBlur`  | `void`   | Editable area blurred. |
 | `commentsChange` | `RteComment[]` | Comments added, answered, resolved or deleted. |
 | `commentsPanelChange` | `boolean` | Panel opened / closed with its button. |
+| `customButtonClick` | `RteCustomButton` | One of your own buttons was clicked (after its `action`). |
 
 ## Toolbar commands
 
@@ -348,6 +350,56 @@ import { RichTextEditorComponent, RteIconDirective } from '@biliboobrian/ngx-ric
   `,
 })
 ```
+
+Or pass SVG / HTML markup with the `icons` input (`rteIcon` templates win when both are given):
+
+```ts
+icons = {
+  bold: '<svg viewBox="0 0 24 24"><path d="M7 4h6a4 4 0 0 1 0 8H7zM7 12h7a4 4 0 0 1 0 8H7z" /></svg>',
+  source: '<span class="material-icons">code</span>',
+};
+```
+
+An `<svg>` without `width` gets the icon size; without `fill` / `stroke` attributes it is outlined
+in `currentColor` like the default icons (add `fill="currentColor"` for a filled icon). The markup
+is inserted as is: never build it from user input.
+
+### Your own buttons
+
+Put `RteCustomButton` objects in `toolbar` (or `tableToolbar`) to add buttons of your own. They look
+and behave like the built-in ones (tooltip, hover, disabled in read-only / source mode) and keep the
+editor's selection, so `action` can use the public methods.
+
+```ts
+import { RTE_DEFAULT_TOOLBAR, RteToolbarItem } from '@biliboobrian/ngx-rich-text-editor';
+
+toolbar: RteToolbarItem[] = [
+  ...RTE_DEFAULT_TOOLBAR, '|',
+  {
+    id: 'signature',
+    label: 'Insert signature',
+    icon: '<svg viewBox="0 0 24 24"><path d="M3 17c3-6 5-7 6-2s3 1 5-2 3 1 7 1" /></svg>',
+    action: (editor) => editor.insertHtml('<p>— The team</p>'),
+  },
+  { id: 'save', label: 'Save', iconClass: 'material-icons', iconText: 'save', action: () => this.save() },
+  { id: 'logo', label: 'Logo', iconUrl: '/assets/logo.svg', action: (editor) => editor.execute('h1') },
+  { id: 'focus', label: 'Focus mode', action: () => this.toggleFocus(), active: () => this.focus() },
+];
+```
+
+| Property     | Description |
+| ------------ | ----------- |
+| `id`         | Unique name: `rteIcon="<id>"` template, `data-command`, `customButtonClick` payload. |
+| `label`      | Tooltip and `aria-label`. |
+| `icon`       | SVG / HTML markup (trusted). |
+| `iconUrl`    | Image used as icon. |
+| `iconClass` / `iconText` | Icon font classes, and text for ligature fonts (Material Icons). |
+| `action`     | `(editor) => void \| Promise<void>`; the value is synced afterwards. |
+| `active`     | `(editor) => boolean`: pressed look and `aria-pressed`. |
+| `disabled`   | `(editor) => boolean`. |
+
+Icon order: `rteIcon` template with the button's `id`, then `icon`, `iconUrl`, `iconClass`, and
+finally the first letter of `label`. Every click is also emitted by `(customButtonClick)`.
 
 ### Theming
 
