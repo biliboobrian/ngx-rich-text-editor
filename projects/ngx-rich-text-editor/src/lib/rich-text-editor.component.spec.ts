@@ -893,6 +893,64 @@ describe('RichTextEditorComponent', () => {
       expect(rows()[0].cells[0].style.borderTopStyle).toBe('hidden');
     });
 
+    describe('Firefox (insertHTML keeps a partly selected table)', () => {
+      const html = '<p>x</p><table><tbody><tr><td>texte rouge</td><td>b</td></tr><tr><td>c</td><td>d</td></tr></tbody></table><p>y</p>';
+      const tables = () => content.querySelectorAll('table').length;
+
+      /** Mimics Gecko: a table only partly in the range is kept, the HTML is inserted at the start. */
+      function emulateGecko(): void {
+        const original = document.execCommand.bind(document);
+        spyOn(document, 'execCommand').and.callFake((command: string, ui?: boolean, value?: string) => {
+          const range = document.getSelection()!.getRangeAt(0);
+          const partly = Array.from(content.querySelectorAll('table')).some(
+            (table) => range.intersectsNode(table) && !(range.comparePoint(table, 0) === 0 && range.isPointInRange(table.parentNode!, Array.prototype.indexOf.call(table.parentNode!.childNodes, table) + 1)),
+          );
+          if (command !== 'insertHTML' || !partly) return original(command, ui, value);
+          const start = range.cloneRange();
+          start.collapse(true);
+          start.insertNode(start.createContextualFragment(value ?? ''));
+          return true;
+        });
+      }
+
+      it('changes the cell text color without duplicating the table (Gecko range)', async () => {
+        await edit(html, 'td');
+        (editor as unknown as { gecko: boolean }).gecko = true;
+        emulateGecko();
+        editor.setColor('tableTextColor', 'red', 'cell');
+        expect(tables()).toBe(1);
+        expect(rows()[0].cells[0].style.color).toBe('red');
+        await editor.execute('tableRowBelow');
+        expect(tables()).toBe(1);
+        expect(rows().length).toBe(3);
+        expect(content.textContent).toBe('xtexte rougebcdy');
+      });
+
+      it('never leaves two tables, even when Firefox is not detected', async () => {
+        await edit(html, 'td');
+        (editor as unknown as { gecko: boolean }).gecko = false;
+        emulateGecko();
+        editor.setColor('tableTextColor', 'red', 'cell');
+        expect(tables()).toBe(1);
+        expect(rows()[0].cells[0].style.color).toBe('red');
+        editor.setTableBorder(1);
+        await editor.execute('tableColRight');
+        expect(tables()).toBe(1);
+        expect(rows()[0].cells.length).toBe(3);
+      });
+
+      it('keeps working in Chrome with the Gecko range', async () => {
+        await edit(html, 'td');
+        (editor as unknown as { gecko: boolean }).gecko = true;
+        editor.setColor('tableBackground', 'red', 'row');
+        await editor.execute('tableRowAbove');
+        await editor.execute('tableColDelete');
+        expect(tables()).toBe(1);
+        expect(rows().length).toBe(3);
+        expect(content.querySelector('p:last-child')?.textContent).toBe('y');
+      });
+    });
+
     describe('column resizing', () => {
       const fixed = '<table style="table-layout: fixed; width: 300px"><colgroup>'
         + '<col style="width: 100px"><col style="width: 100px"><col style="width: 100px"></colgroup>'

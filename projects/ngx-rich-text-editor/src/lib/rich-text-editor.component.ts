@@ -1008,6 +1008,11 @@ export class RichTextEditorComponent implements ControlValueAccessor {
   private readonly doc = inject(DOCUMENT);
   private readonly domSanitizer = inject(DomSanitizer);
   private readonly trustedIcons = new Map<string, SafeHtml>();
+  /**
+   * Firefox (Gecko): its `insertHTML` doesn't delete a table that is only partly selected.
+   * @internal
+   */
+  protected gecko = typeof CSS !== 'undefined' && !!CSS.supports?.('-moz-appearance', 'none');
   private readonly destroyRef = inject(DestroyRef);
   private readonly isBrowser = isPlatformBrowser(inject(PLATFORM_ID));
   /** Last HTML known to be in sync with the editable element. */
@@ -2683,15 +2688,19 @@ export class RichTextEditorComponent implements ControlValueAccessor {
     const replaced = this.doc.createRange();
     replaced.setStartBefore(blocks[0]);
     const end = blocks[blocks.length - 1];
-    // end inside the last block (see replaceNode)
-    if (end.nodeType === Node.TEXT_NODE) replaced.setEnd(end, (end as Text).length);
+    // end inside the last block (see replaceNode); after it on Firefox, which keeps a partly
+    // selected table
+    if (this.gecko) replaced.setEndAfter(end);
+    else if (end.nodeType === Node.TEXT_NODE) replaced.setEnd(end, (end as Text).length);
     else if (!end.childNodes.length) replaced.setEndAfter(end);
     else replaced.setEnd(end, end.childNodes.length);
     const sel = this.doc.getSelection()!;
     sel.removeAllRanges();
     sel.addRange(replaced);
     const html = Array.from(wrapper.childNodes, (n) => (n.nodeType === 1 ? (n as Element).outerHTML : escapeHtml(n.textContent ?? ''))).join('');
-    this.doc.execCommand('insertHTML', false, html);
+    const done = this.doc.execCommand('insertHTML', false, html);
+    // safety net: a table the browser kept next to its new copy
+    if (done) for (const block of blocks) if (block.nodeName === 'TABLE' && block.isConnected) block.remove();
   }
 
   protected cancelComment(): void {
@@ -3082,11 +3091,18 @@ export class RichTextEditorComponent implements ControlValueAccessor {
   private replaceNode(node: Node, html: string): void {
     const sel = this.doc.getSelection()!;
     const range = this.doc.createRange();
-    range.setStartBefore(node);
-    range.setEnd(node, node.childNodes.length);
+    if (this.gecko) {
+      // Firefox keeps a table that is only partly selected: insertHTML would duplicate it
+      range.selectNode(node);
+    } else {
+      range.setStartBefore(node);
+      range.setEnd(node, node.childNodes.length);
+    }
     sel.removeAllRanges();
     sel.addRange(range);
-    this.doc.execCommand('insertHTML', false, html || '<p><br></p>');
+    const done = this.doc.execCommand('insertHTML', false, html || '<p><br></p>');
+    // safety net: the browser inserted the new content but kept the old node
+    if (done && node.isConnected) node.parentNode!.removeChild(node);
   }
 
   /** Tab / Shift+Tab: moves the caret to the next / previous cell; Tab in the last cell adds a row. */
