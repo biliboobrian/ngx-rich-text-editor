@@ -1511,6 +1511,12 @@ export class RichTextEditorComponent implements ControlValueAccessor {
     return html;
   }
 
+  /** Icon of a built-in button given with the `icons` input, `null` when there is none. */
+  protected builtinIcon(item: RteToolbarItem | 'openLink'): SafeHtml | null {
+    const markup = this.icons()[item as RteCommand | 'openLink'];
+    return markup ? this.trustedIcon(markup) : null;
+  }
+
   protected isCustomDisabled(button: RteCustomButton): boolean {
     return this.isDisabled() || this.sourceMode() || !!button.disabled?.(this);
   }

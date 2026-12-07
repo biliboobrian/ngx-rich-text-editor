@@ -302,8 +302,8 @@
     >
       @if (iconTemplates().get('openLink'); as icon) {
         <ng-container *ngTemplateOutlet="icon; context: iconContext('openLink')" />
-      } @else if (icons().openLink; as markup) {
-        <span class="nrte__custom-icon" [innerHTML]="trustedIcon(markup)"></span>
+      } @else if (builtinIcon('openLink')) {
+        <span class="nrte__custom-icon" [innerHTML]="builtinIcon('openLink')"></span>
       } @else {
         <svg viewBox="0 0 24 24" aria-hidden="true">
           <svg:path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5" />
@@ -414,8 +414,8 @@
   >
     @if (iconTemplates().get(item); as icon) {
       <ng-container *ngTemplateOutlet="icon; context: iconContext(item)" />
-    } @else if (icons()[asCommand(item)]; as markup) {
-      <span class="nrte__custom-icon" [innerHTML]="trustedIcon(markup)"></span>
+    } @else if (builtinIcon(item)) {
+      <span class="nrte__custom-icon" [innerHTML]="builtinIcon(item)"></span>
     } @else {
       @switch (item) {
         @case ('bold') { <b class="nrte__txt">B</b> }
